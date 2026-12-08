@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101522">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="演講小幫手">
+<title>演講小幫手</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+/*
+VOICE  安靜、專注，上課時不打擾；大按鈕、一眼看懂狀態
+IDEA   像一台錄音機的面板：大計時器、紅色錄音燈、快門
+COLOUR 深藍黑底的錄音畫面＋紅色錄音燈；其他頁面跟隨系統亮暗
+TYPE   系統字體（蘋方），計時器用等寬數字
+LAYOUT 單欄、手機優先，平板與電腦置中最寬 720px
+*/
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f5f8,#0d1018);--card:light-dark(#ffffff,#171b26);--ink:light-dark(#141823,#e9ecf3);
+  --mute:light-dark(#5d6575,#98a0b0);--line:light-dark(#e2e5ec,#262b38);--rec:#e5383b;--acc:light-dark(#2347c9,#7c9bff);
+  --ok:light-dark(#11804a,#4fd18b);--warn:light-dark(#a86400,#ffb547);--deck:#101522;--deck-ink:#eef1f8}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"PingFang TC","Noto Sans TC",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:720px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 16px) max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 28px) max(16px,env(safe-area-inset-left))}
+[hidden]{display:none!important}
+h1{font-size:30px;line-height:1.1;margin:8px 0 4px}
+h2{font-size:20px;line-height:1.2;margin:0 0 10px}
+.sub{color:var(--mute);margin:0 0 18px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:16px;text-decoration:none;color:var(--ink)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.btn.pri{background:var(--rec);border-color:var(--rec);color:#fff;font-weight:600}
+.btn.blue{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#0d1018);font-weight:600}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--rec)}
+.btn.wide{width:100%}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row>.btn{flex:1 1 140px}
+label.f{display:block;font-size:14px;color:var(--mute);margin:12px 0 6px}
+input[type=text],select,textarea{width:100%;font-size:16px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+textarea{min-height:110px;resize:vertical}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:64px;padding:8px 6px;border:1px solid var(--line);border-radius:12px;cursor:pointer;font-size:15px;background:var(--bg)}
+.seg label small{color:var(--mute);font-size:12px;line-height:1.3;margin-top:2px}
+.seg input:checked+label{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
+.seg input:focus-visible+label{outline:3px solid var(--acc)}
+.hint{font-size:14px;color:var(--mute);margin:10px 0 0}
+.list{display:flex;flex-direction:column;gap:10px}
+.item{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;text-align:left;width:100%}
+.item .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .m{font-size:13px;color:var(--mute)}
+.item .grow{flex:1}
+.pill{font-size:12px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);white-space:nowrap;color:var(--mute)}
+.pill.rec{color:var(--rec);border-color:var(--rec)}.pill.ok{color:var(--ok);border-color:var(--ok)}
+.empty{text-align:center;color:var(--mute);padding:28px 10px}
+.banner{border-radius:14px;padding:14px;margin-bottom:14px;border:1px solid var(--warn);color:var(--ink);background:color-mix(in srgb,var(--warn) 12%,var(--card))}
+.banner b{color:var(--warn)}
+
+/* 錄音畫面 */
+#vRec{position:fixed;inset:0;background:var(--deck);color:var(--deck-ink);overflow:auto;z-index:5}
+#vRec .wrap{min-height:100%;display:flex;flex-direction:column}
+.deck-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.deck-top .t{font-weight:600;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lamp{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:#ffb3b4;white-space:nowrap}
+.lamp i{width:12px;height:12px;border-radius:50%;background:var(--rec);box-shadow:0 0 12px var(--rec);animation:blink 1.4s infinite}
+.lamp.ext{color:#a9b8ff}.lamp.ext i{background:#7c9bff;box-shadow:0 0 12px #7c9bff}
+@keyframes blink{50%{opacity:.25}}
+.clock{font:600 clamp(64px,22vw,120px)/1 ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums;text-align:center;margin:34px 0 10px;letter-spacing:-2px}
+.meter{height:10px;border-radius:5px;background:#252c40;overflow:hidden;margin:0 auto 8px;max-width:420px;width:100%}
+.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4fd18b,#ffd166 70%,#e5383b);transition:width .08s}
+.status{text-align:center;font-size:14px;color:#aab3c8;min-height:22px}
+.status.bad{color:#ffb547;font-weight:600}
+.counts{display:flex;justify-content:center;gap:22px;margin:14px 0 22px;color:#aab3c8;font-size:14px}
+.counts b{color:var(--deck-ink);font-size:18px;margin-right:4px}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:auto}
+.pad button{min-height:96px;border-radius:20px;border:1px solid #2b3349;background:#1a2133;color:var(--deck-ink);font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.pad button svg{width:30px;height:30px}
+.pad button.cam{background:#eef1f8;color:#101522;border-color:#eef1f8;font-weight:600}
+.pad button:active{transform:scale(.97)}
+.endbtn{margin-top:14px;min-height:52px;border-radius:14px;border:1px solid #4a2430;background:transparent;color:#ff9a9c;font-size:16px;width:100%;cursor:pointer}
+.strip{display:flex;gap:8px;overflow-x:auto;margin:0 0 14px;min-height:0}
+.strip img{height:64px;border-radius:8px;flex:none}
+
+/* 相機 */
+#cam{position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column}
+#cam video{flex:1;width:100%;min-height:0;object-fit:contain;background:#000}
+.cambar{display:flex;align-items:center;justify-content:space-between;padding:14px max(20px,env(safe-area-inset-left)) calc(env(safe-area-inset-bottom) + 18px);background:#000;color:#fff;gap:10px}
+.cambar .side{width:92px;display:flex;justify-content:center}
+.shutter{width:78px;height:78px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.2);cursor:pointer;flex:none}
+.shutter:active{background:#fff}
+.camtop{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;font-size:14px;pointer-events:none}
+.camtop span{background:rgba(0,0,0,.55);padding:6px 12px;border-radius:99px}
+.camtop .rec{color:#ff9a9c}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .2s}
+.lastshot{width:56px;height:56px;border-radius:10px;object-fit:cover;border:2px solid #fff;background:#222}
+.cbtn{background:transparent;border:1px solid #555;color:#fff;border-radius:12px;min-height:44px;padding:8px 12px;font-size:14px;cursor:pointer}
+
+/* 詳細頁 */
+.meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.meta div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.meta b{display:block;font-size:20px}.meta span{font-size:12px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.grid figure{margin:0;position:relative}
+.grid img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;display:block;background:#000}
+.grid figcaption{position:absolute;left:6px;bottom:6px;font:12px ui-monospace,Menlo,monospace;background:rgba(0,0,0,.65);color:#fff;padding:2px 6px;border-radius:6px}
+.marks{list-style:none;margin:0;padding:0}
+.marks li{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.marks li:last-child{border-bottom:0}
+.marks time{font:14px ui-monospace,Menlo,monospace;color:var(--mute);white-space:nowrap;min-width:62px}
+audio{width:100%;margin:6px 0}
+.back{background:none;border:0;color:var(--acc);font-size:16px;padding:8px 0;cursor:pointer;min-height:44px}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:10px}
+.prog i{display:block;height:100%;width:0;background:var(--acc)}
+
+/* 對話框 */
+.sheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
+.sheet .box{background:var(--card);color:var(--ink);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 18px)}
+@media(min-width:700px){.sheet{align-items:center}.sheet .box{border-radius:20px}}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:#eef1f8;color:#101522;padding:10px 18px;border-radius:99px;font-size:15px;z-index:60;box-shadow:0 6px 24px rgba(0,0,0,.3);white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.lamp i{animation:none}}
+@media(max-width:380px){.seg label{font-size:14px}.meta b{font-size:17px}}
+</style>
+</head>
+<body>
+
+<!-- 首頁 -->
+<section id="vHome" class="wrap">
+  <h1>演講小幫手</h1>
+  <p class="sub">錄音、拍投影片、標重點。下課後打包存到 iCloud，Mac 轉錄後整理成 Notion 筆記。</p>
+  <div id="resume" class="banner" hidden></div>
+  <button class="btn pri wide" id="goNew" style="min-height:58px;font-size:18px;margin-bottom:20px">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="7"/></svg>新的一堂課</button>
+  <h2>課程紀錄</h2>
+  <div id="sessions" class="list"></div>
+  <p class="hint" id="storage"></p>
+  <p class="hint" id="installHint" hidden>提示：在 Safari 按「分享 → 加入主畫面」，就能像 App 一樣從主畫面開啟。</p>
+</section>
+
+<!-- 新課程 -->
+<section id="vNew" class="wrap" hidden>
+  <button class="back" data-go="home">‹ 返回</button>
+  <h1>新的一堂課</h1>
+  <form id="newForm" class="card" autocomplete="off">
+    <label class="f" for="fTitle">課程名稱</label>
+    <input type="text" id="fTitle" placeholder="例：前牙開咬的 TADs 治療" required>
+    <label class="f" for="fSpeaker">講者（可不填）</label>
+    <input type="text" id="fSpeaker" placeholder="例：Dr. Nanda">
+    <label class="f">錄音方式</label>
+    <div class="seg" role="radiogroup">
+      <input type="radio" name="mode" id="mApp" value="app" checked><label for="mApp">這支手機錄<small>螢幕需亮著</small></label>
+      <input type="radio" name="mode" id="mVm" value="voicememo"><label for="mVm">語音備忘錄<small>可以鎖屏</small></label>
+      <input type="radio" name="mode" id="mPlaud" value="plaud"><label for="mPlaud">Plaud<small>可以鎖屏</small></label>
+    </div>
+    <p class="hint" id="modeHint"></p>
+    <label class="f" for="fLang">演講語言（給轉錄用）</label>
+    <select id="fLang">
+      <option value="auto">自動偵測（中英夾雜）</option>
+      <option value="en">英文為主</option>
+      <option value="zh">中文為主</option>
+    </select>
+    <button class="btn pri wide" type="submit" style="margin-top:18px;min-height:56px;font-size:18px">開始</button>
+  </form>
+</section>
+
+<!-- 錄音中 -->
+<section id="vRec" hidden>
+  <div class="wrap">
+    <div class="deck-top">
+      <div class="t" id="rTitle"></div>
+      <div class="lamp" id="rLamp"><i></i><span>錄音中</span></div>
+    </div>
+    <div class="clock" id="rClock" aria-live="off">00:00</div>
+    <div class="meter" id="rMeterBox"><i id="rMeter"></i></div>
+    <div class="status" id="rStatus"></div>
+    <div class="counts"><span><b id="rPhotos">0</b>張照片</span><span><b id="rStars">0</b>個重點</span><span><b id="rNotes">0</b>則備註</span></div>
+    <div class="strip" id="rStrip"></div>
+    <div class="pad">
+      <button id="bStar" aria-label="標記重點"><svg viewBox="0 0 24 24" fill="#ffd166"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>重點</button>
+      <button id="bCam" class="cam" aria-label="拍照"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="4"/></svg>拍照</button>
+      <button id="bNote" aria-label="文字備註"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h14v12l-5 5H5z"/><path d="M8 9h8M8 13h5"/></svg>備註</button>
+    </div>
+    <button class="endbtn" id="bEnd">結束這堂課</button>
+  </div>
+</section>
+
+<!-- 相機 -->
+<div id="cam" hidden>
+  <video id="camVideo" playsinline muted autoplay></video>
+  <div class="camtop"><span id="camRes">相機啟動中…</span><span class="rec" id="camClock"></span></div>
+  <div class="flash" id="camFlash"></div>
+  <div class="cambar">
+    <div class="side"><img class="lastshot" id="camLast" alt="" hidden></div>
+    <button class="shutter" id="camShot" aria-label="快門"></button>
+    <div class="side"><button class="cbtn" id="camClose">完成</button></div>
+  </div>
+</div>
+
+<!-- 詳細 -->
+<section id="vDetail" class="wrap" hidden>
+  <button class="back" data-go="home">‹ 全部課程</button>
+  <input type="text" id="dTitle" aria-label="課程名稱" style="font-size:24px;font-weight:700;border:0;background:transparent;padding:4px 0">
+  <p class="sub" id="dSub"></p>
+  <div class="meta"><div><b id="dDur">–</b><span>長度</span></div><div><b id="dPh">0</b><span>照片</span></div><div><b id="dMk">0</b><span>重點＋備註</span></div></div>
+  <div class="card">
+    <h2>送到 Mac 整理</h2>
+    <p class="hint" style="margin-top:0">打包成一個檔案，存到「檔案 → iCloud 雲碟 → 文件 → 錄音逐字稿 → 演講小幫手收件匣」。回到 Mac 跟 Claude 說「整理今天的課」即可。</p>
+    <div class="row" style="margin-top:12px"><button class="btn blue" id="dPack">打包</button><button class="btn" id="dShare" hidden>存到檔案</button><a class="btn ghost" id="dDl" hidden>下載</a></div>
+    <div class="prog" id="dProg" hidden><i></i></div>
+    <p class="hint" id="dPackInfo"></p>
+  </div>
+  <div class="card" id="dAudioCard">
+    <h2>錄音</h2>
+    <div id="dAudio"></div>
+  </div>
+  <div class="card">
+    <h2>照片</h2>
+    <div class="grid" id="dPhotos"></div>
+    <label class="btn ghost" style="margin-top:12px">補拍或加入照片<input type="file" accept="image/*" id="dAdd" multiple hidden></label>
+  </div>
+  <div class="card">
+    <h2>重點與備註</h2>
+    <ul class="marks" id="dMarks"></ul>
+  </div>
+  <button class="btn danger wide" id="dDel">刪除這堂課</button>
+</section>
+
+<!-- 對話框 -->
+<div class="sheet" id="sheet" hidden><div class="box" role="dialog" aria-modal="true">
+  <h2 id="shTitle"></h2>
+  <p class="hint" id="shText" style="margin-top:0"></p>
+  <textarea id="shInput" hidden></textarea>
+  <div class="row" style="margin-top:16px"><button class="btn" id="shNo">取消</button><button class="btn pri" id="shYes">確定</button></div>
+</div></div>
+
+<script src="zip.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
