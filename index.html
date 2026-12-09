@@ -82,7 +82,7 @@ textarea{min-height:110px;resize:vertical}
 .status.bad{color:#ffb547;font-weight:600}
 .counts{display:flex;justify-content:center;gap:22px;margin:14px 0 22px;color:#aab3c8;font-size:14px}
 .counts b{color:var(--deck-ink);font-size:18px;margin-right:4px}
-.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:auto}
+.pad{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:12px;margin-top:auto}
 .pad button{min-height:96px;border-radius:20px;border:1px solid #2b3349;background:#1a2133;color:var(--deck-ink);font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer}
 .pad button svg{width:30px;height:30px}
 .pad button.cam{background:#eef1f8;color:#101522;border-color:#eef1f8;font-weight:600}
@@ -90,20 +90,6 @@ textarea{min-height:110px;resize:vertical}
 .endbtn{margin-top:14px;min-height:52px;border-radius:14px;border:1px solid #4a2430;background:transparent;color:#ff9a9c;font-size:16px;width:100%;cursor:pointer}
 .strip{display:flex;gap:8px;overflow-x:auto;margin:0 0 14px;min-height:0}
 .strip img{height:64px;border-radius:8px;flex:none}
-
-/* 相機 */
-#cam{position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column}
-#cam video{flex:1;width:100%;min-height:0;object-fit:contain;background:#000}
-.cambar{display:flex;align-items:center;justify-content:space-between;padding:14px max(20px,env(safe-area-inset-left)) calc(env(safe-area-inset-bottom) + 18px);background:#000;color:#fff;gap:10px}
-.cambar .side{width:92px;display:flex;justify-content:center}
-.shutter{width:78px;height:78px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.2);cursor:pointer;flex:none}
-.shutter:active{background:#fff}
-.camtop{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;font-size:14px;pointer-events:none}
-.camtop span{background:rgba(0,0,0,.55);padding:6px 12px;border-radius:99px}
-.camtop .rec{color:#ff9a9c}
-.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .2s}
-.lastshot{width:56px;height:56px;border-radius:10px;object-fit:cover;border:2px solid #fff;background:#222}
-.cbtn{background:transparent;border:1px solid #555;color:#fff;border-radius:12px;min-height:44px;padding:8px 12px;font-size:14px;cursor:pointer}
 
 /* 詳細頁 */
 .meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
@@ -118,6 +104,7 @@ textarea{min-height:110px;resize:vertical}
 .marks li:last-child{border-bottom:0}
 .marks time{font:14px ui-monospace,Menlo,monospace;color:var(--mute);white-space:nowrap;min-width:62px}
 audio{width:100%;margin:6px 0}
+.steps{margin:8px 0 0;padding-left:20px;font-size:14px;color:var(--mute)}.steps li{margin:6px 0}code{background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:0 5px;font-size:13px}
 .back{background:none;border:0;color:var(--acc);font-size:16px;padding:8px 0;cursor:pointer;min-height:44px}
 .prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:10px}
 .prog i{display:block;height:100%;width:0;background:var(--acc)}
@@ -136,12 +123,29 @@ audio{width:100%;margin:6px 0}
 <!-- 首頁 -->
 <section id="vHome" class="wrap">
   <h1>演講小幫手</h1>
-  <p class="sub">錄音、拍投影片、標重點。下課後打包存到 iCloud，Mac 轉錄後整理成 Notion 筆記。</p>
+  <p class="sub">錄音、標重點。投影片用 iPhone 內建相機拍。下課後一鍵把照片送到 iCloud，Mac 轉錄後整理成 Notion 筆記。</p>
   <div id="resume" class="banner" hidden></div>
   <button class="btn pri wide" id="goNew" style="min-height:58px;font-size:18px;margin-bottom:20px">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="7"/></svg>新的一堂課</button>
   <h2>課程紀錄</h2>
   <div id="sessions" class="list"></div>
+  <details class="card" id="setup" style="margin-top:18px">
+    <summary style="cursor:pointer;font-weight:600">第一次使用：建立兩個捷徑（只做一次）</summary>
+    <p class="hint">App 本身不能寫入「檔案」，也不能開別的 App，所以靠 iPhone 的「捷徑」App 幫忙。請在「捷徑」App 建立下面兩個捷徑，名稱要完全一樣。</p>
+    <h2 style="font-size:16px;margin-top:14px">捷徑 1：演講小幫手</h2>
+    <ol class="steps">
+      <li>「從輸入取得字典」，輸入選「捷徑輸入」。</li>
+      <li>「取得字典值」key 填 <code>folder</code>，結果設為變數「資料夾」。</li>
+      <li>「取得字典值」key 填 <code>photoFrom</code> → 再接「取得輸入中的日期」→ 設為變數「起」。</li>
+      <li>「取得字典值」key 填 <code>photoTo</code> → 「取得輸入中的日期」→ 設為變數「迄」。</li>
+      <li>「文字」填入「捷徑輸入」→「設定名稱」改成 <code>session.json</code> →「儲存檔案」：關閉「要求儲存位置」，開啟「覆寫」，位置選 iCloud 雲碟 → 文件 → 錄音逐字稿 → 演講小幫手，路徑尾端加上變數「資料夾」。</li>
+      <li>「尋找照片」：條件「日期」介於「起」和「迄」，排序最舊在前。</li>
+      <li>「對每個」找到的照片：「儲存檔案」到同一個資料夾底下的 <code>photos</code>（路徑 …/資料夾/photos），關閉「要求儲存位置」、開啟「覆寫」。</li>
+    </ol>
+    <h2 style="font-size:16px;margin-top:14px">捷徑 2：開語音備忘錄</h2>
+    <ol class="steps"><li>只要一個動作：「打開 App」→ 語音備忘錄。</li></ol>
+    <p class="hint">第一次執行時 iOS 會問是否允許，按「永遠允許」。捷徑跑完後，點螢幕左上角的「‹ 演講小幫手」就能回到這裡。</p>
+  </details>
   <p class="hint" id="storage"></p>
   <p class="hint" id="installHint" hidden>提示：在 Safari 按「分享 → 加入主畫面」，就能像 App 一樣從主畫面開啟。</p>
 </section>
@@ -182,39 +186,34 @@ audio{width:100%;margin:6px 0}
     <div class="clock" id="rClock" aria-live="off">00:00</div>
     <div class="meter" id="rMeterBox"><i id="rMeter"></i></div>
     <div class="status" id="rStatus"></div>
-    <div class="counts"><span><b id="rPhotos">0</b>張照片</span><span><b id="rStars">0</b>個重點</span><span><b id="rNotes">0</b>則備註</span></div>
-    <div class="strip" id="rStrip"></div>
+    <div class="counts"><span><b id="rStars">0</b>個重點</span><span><b id="rNotes">0</b>則備註</span></div>
     <div class="pad">
       <button id="bStar" aria-label="標記重點"><svg viewBox="0 0 24 24" fill="#ffd166"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>重點</button>
-      <button id="bCam" class="cam" aria-label="拍照"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="4"/></svg>拍照</button>
+      <button id="bVm" class="cam" aria-label="開語音備忘錄"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>語音備忘錄</button>
       <button id="bNote" aria-label="文字備註"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h14v12l-5 5H5z"/><path d="M8 9h8M8 13h5"/></svg>備註</button>
     </div>
-    <button class="endbtn" id="bEnd">結束這堂課</button>
+    <button class="endbtn" id="bEnd">已完成</button>
   </div>
 </section>
-
-<!-- 相機 -->
-<div id="cam" hidden>
-  <video id="camVideo" playsinline muted autoplay></video>
-  <div class="camtop"><span id="camRes">相機啟動中…</span><span class="rec" id="camClock"></span></div>
-  <div class="flash" id="camFlash"></div>
-  <div class="cambar">
-    <div class="side"><img class="lastshot" id="camLast" alt="" hidden></div>
-    <button class="shutter" id="camShot" aria-label="快門"></button>
-    <div class="side"><button class="cbtn" id="camClose">完成</button></div>
-  </div>
-</div>
 
 <!-- 詳細 -->
 <section id="vDetail" class="wrap" hidden>
   <button class="back" data-go="home">‹ 全部課程</button>
   <input type="text" id="dTitle" aria-label="課程名稱" style="font-size:24px;font-weight:700;border:0;background:transparent;padding:4px 0">
   <p class="sub" id="dSub"></p>
-  <div class="meta"><div><b id="dDur">–</b><span>長度</span></div><div><b id="dPh">0</b><span>照片</span></div><div><b id="dMk">0</b><span>重點＋備註</span></div></div>
+  <div class="meta"><div><b id="dDur">–</b><span>長度</span></div><div><b id="dPh">0</b><span>舊版照片</span></div><div><b id="dMk">0</b><span>重點＋備註</span></div></div>
   <div class="card">
-    <h2>送到 Mac 整理</h2>
-    <p class="hint" style="margin-top:0">打包成一個檔案，存到「檔案 → iCloud 雲碟 → 文件 → 錄音逐字稿 → 演講小幫手收件匣」。回到 Mac 跟 Claude 說「整理今天的課」即可。</p>
-    <div class="row" style="margin-top:12px"><button class="btn blue" id="dPack">打包</button><button class="btn" id="dShare" hidden>存到檔案</button><a class="btn ghost" id="dDl" hidden>下載</a></div>
+    <h2>① 照片與課程資訊 → iCloud</h2>
+    <p class="hint" style="margin-top:0">拍照請用 iPhone 內建相機。按下面的按鈕，會把這堂課開課到下課之間拍的照片，連同重點與備註，存進 iCloud 的課程資料夾。</p>
+    <p class="hint" id="dFolder" style="font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all"></p>
+    <div class="row" style="margin-top:12px"><button class="btn blue" id="dUp">上傳照片到 iCloud</button></div>
+    <p class="hint" id="dUpInfo"></p>
+    <p class="hint">不想上傳也可以：Mac 整理時會改從「照片」App 依時間抓（需開啟 iCloud 照片）。</p>
+  </div>
+  <div class="card" id="dPackCard">
+    <h2>② 錄音檔打包</h2>
+    <p class="hint" style="margin-top:0">只有「這支手機錄」的課需要：聲音存在這支手機裡，要打包存到「檔案 → iCloud 雲碟 → 文件 → 錄音逐字稿 → 演講小幫手收件匣」。語音備忘錄會由 Mac 自己找，Plaud 由 Claude 去取，都不用做這一步。</p>
+    <div class="row" style="margin-top:12px"><button class="btn blue" id="dPack">打包錄音</button><button class="btn" id="dShare" hidden>存到檔案</button><a class="btn ghost" id="dDl" hidden>下載</a></div>
     <div class="prog" id="dProg" hidden><i></i></div>
     <p class="hint" id="dPackInfo"></p>
   </div>
@@ -222,10 +221,9 @@ audio{width:100%;margin:6px 0}
     <h2>錄音</h2>
     <div id="dAudio"></div>
   </div>
-  <div class="card">
-    <h2>照片</h2>
+  <div class="card" id="dPhotosCard" hidden>
+    <h2>手機裡的舊照片</h2>
     <div class="grid" id="dPhotos"></div>
-    <label class="btn ghost" style="margin-top:12px">補拍或加入照片<input type="file" accept="image/*" id="dAdd" multiple hidden></label>
   </div>
   <div class="card">
     <h2>重點與備註</h2>

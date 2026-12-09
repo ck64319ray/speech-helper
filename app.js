@@ -17,6 +17,27 @@ const fmtClock = t => { const d = new Date(t); return pad(d.getHours()) + ':' + 
 const fmtDate = t => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
 const isoLocal = t => { const d = new Date(t); const o = -d.getTimezoneOffset(); return fmtDate(t) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + (o >= 0 ? '+' : '-') + pad(Math.floor(Math.abs(o) / 60)) + ':' + pad(Math.abs(o) % 60); };
 const MODE = { app: '這支手機錄音', voicememo: '語音備忘錄錄音', plaud: 'Plaud 錄音' };
+const safeName = t => t.replace(/[\\/:*?"<>|\n\r]+/g, '-').slice(0, 60).trim() || '課程';
+const SC_MAIN = '演講小幫手', SC_VM = '開語音備忘錄';
+const folderOf = s => s.folder || (s.folder = `${fmtDate(s.startedAt)} ${pad(new Date(s.startedAt).getHours())}${pad(new Date(s.startedAt).getMinutes())} ${safeName(s.title)}`);
+const runShortcut = (name, text, then) => {
+  let u = 'shortcuts://x-callback-url/run-shortcut?name=' + encodeURIComponent(name);
+  if (text != null) u += '&input=text&text=' + encodeURIComponent(text);
+  if (then) u += '&x-success=' + encodeURIComponent('shortcuts://run-shortcut?name=' + encodeURIComponent(then));
+  location.href = u;
+};
+const sessionMeta = s => {
+  const off = t => Math.round((t - s.startedAt) / 100) / 10;
+  const end = s.endedAt || Date.now();
+  return {
+    format: 'speech-helper/2', folder: folderOf(s), title: s.title, speaker: s.speaker || null, lang: s.lang, mode: s.mode,
+    startedAt: isoLocal(s.startedAt), startedAtMs: s.startedAt, endedAt: s.endedAt ? isoLocal(s.endedAt) : null, endedAtMs: s.endedAt || null,
+    photoFrom: isoLocal(s.startedAt - 120000), photoTo: isoLocal(end + 300000),
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, audio: [], photos: [],
+    marks: [...s.marks].sort((a, b) => a.at - b.at).map(m => ({ type: m.type, atMs: m.at, offsetSec: off(m.at), text: m.text || null })),
+    sentAt: isoLocal(Date.now())
+  };
+};
 const toast = (msg, ms = 1600) => { const t = h('div', { class: 'toast', role: 'status' }, msg); document.body.append(t); setTimeout(() => t.remove(), ms); };
 
 // ---------- IndexedDB ----------
@@ -98,9 +119,9 @@ const lastActivity = s => Math.max(s.startedAt, ...s.parts.map(p => p.endAt || p
 // ---------- 新課程 ----------
 $('goNew').onclick = () => { show('vNew'); setModeHint(); setTimeout(() => $('fTitle').focus(), 50); };
 const modeHints = {
-  app: '用這支手機錄音。錄音時螢幕要亮著、不要切到別的 App（App 會自動保持螢幕常亮）。',
-  voicememo: '先在「語音備忘錄」按下錄音，再回來按「開始」。錄音期間可以鎖屏，要拍照時再打開這個 App。下課後要把錄音檔加回這堂課。',
-  plaud: '先讓 Plaud 開始錄音，再按「開始」。這裡只負責拍照和標重點，整理時會依時間自動找到對應的 Plaud 錄音。'
+  app: '用這支手機錄音。錄音時螢幕要亮著、不要切到別的 App（App 會自動保持螢幕常亮）。資料夾會在下課時建立。',
+  voicememo: '按「開始」後會自動建立 iCloud 資料夾，並幫你打開語音備忘錄，到那邊按錄音就好。錄音期間可以鎖屏。',
+  plaud: '先讓 Plaud 開始錄音，再按「開始」。App 會自動建立 iCloud 資料夾；整理時會依時間自動找到對應的 Plaud 錄音。'
 };
 const setModeHint = () => { $('modeHint').textContent = modeHints[document.querySelector('input[name=mode]:checked').value]; };
 document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = setModeHint);
@@ -112,9 +133,11 @@ $('newForm').onsubmit = async e => {
     status: 'recording', startedAt: Date.now(), endedAt: null, parts: [], marks: [], photoCount: 0
   };
   try { await navigator.storage?.persist?.(); } catch {}
+  folderOf(s);
   await saveSession(s);
   $('fTitle').value = ''; $('fSpeaker').value = '';
   beginRec(s);
+  if (s.mode !== 'app') runShortcut(SC_MAIN, JSON.stringify(sessionMeta(s)), s.mode === 'voicememo' ? SC_VM : null);
 };
 
 // ---------- 錄音 ----------
@@ -140,18 +163,17 @@ function beginRec(s) {
   $('rLamp').className = 'lamp' + (ext ? ' ext' : '');
   $('rLamp').lastElementChild.textContent = ext ? (s.mode === 'plaud' ? 'Plaud 錄音中' : '語音備忘錄錄音中') : '錄音中';
   $('rMeterBox').hidden = ext;
-  status(ext ? '錄音由外部進行，可以鎖屏。要拍照或標重點時再打開這個 App。' : '');
-  $('rStrip').replaceChildren();
+  status(ext ? '錄音由外部進行，可以鎖屏。要標重點時再打開這個 App。照片用 iPhone 內建相機拍。' : '用 iPhone 內建相機拍照會讓這個 App 退到背景，手機錄音可能中斷。上課要拍照，建議改用語音備忘錄或 Plaud 錄音。');
+  $('bVm').hidden = s.mode !== 'voicememo';
   updateCounts();
   show('vRec');
   clearInterval(R.tick);
-  R.tick = setInterval(() => { const t = fmtDur(Date.now() - cur.startedAt); $('rClock').textContent = t; $('camClock').textContent = '● ' + t; }, 500);
+  R.tick = setInterval(() => { const t = fmtDur(Date.now() - cur.startedAt); $('rClock').textContent = t; }, 500);
   if (!ext) startPart().catch(err => status('無法開始錄音：' + (err.message || err.name) + '。請確認已允許使用麥克風。', true));
 }
 
 function status(msg, bad = false) { $('rStatus').textContent = msg; $('rStatus').className = 'status' + (bad ? ' bad' : ''); }
 function updateCounts() {
-  $('rPhotos').textContent = cur.photoCount || 0;
   $('rStars').textContent = cur.marks.filter(m => m.type === 'star').length;
   $('rNotes').textContent = cur.marks.filter(m => m.type === 'note').length;
 }
@@ -235,7 +257,7 @@ async function keepAwake() {
 
 document.addEventListener('visibilitychange', () => {
   if (!cur || $('vRec').hidden) return;
-  if (document.hidden) { closeCam(); return; }
+  if (document.hidden) return;
   if (cur.mode === 'app') {
     keepAwake();
     const t = R.stream?.getAudioTracks()[0];
@@ -257,11 +279,11 @@ $('bNote').onclick = async () => {
   cur.marks.push({ type: 'note', at, text });
   await saveSession(cur); updateCounts(); toast('已儲存備註');
 };
+$('bVm').onclick = () => runShortcut(SC_VM);
 $('bEnd').onclick = async () => {
-  const ok = await ask({ title: '結束這堂課？', text: cur.mode === 'app' ? '會停止錄音並保存。' : '記得也在語音備忘錄或 Plaud 停止錄音。', yes: '結束', danger: true });
+  const ok = await ask({ title: '已完成這堂課？', text: cur.mode === 'app' ? '會停止錄音並保存。' : '記得也在語音備忘錄或 Plaud 停止錄音。', yes: '結束', danger: true });
   if (!ok) return;
   R.ending = true;
-  closeCam();
   if (cur.mode === 'app') await stopPart();
   await writes;
   clearInterval(R.tick);
@@ -270,47 +292,6 @@ $('bEnd').onclick = async () => {
   await saveSession(cur);
   const id = cur.id; cur = null;
   openDetail(id);
-};
-
-// ---------- 相機 ----------
-let camStream = null, camIdle = 0;
-$('bCam').onclick = openCam;
-async function openCam() {
-  $('cam').hidden = false;
-  $('camRes').textContent = '相機啟動中…';
-  try {
-    camStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
-    $('camVideo').srcObject = camStream;
-    const s = camStream.getVideoTracks()[0].getSettings();
-    $('camRes').textContent = Math.max(s.width, s.height) >= 3840 ? '4K' : `${s.width}×${s.height}`;
-  } catch (e) { $('camRes').textContent = '無法開啟相機：' + e.name; }
-  bumpIdle();
-}
-function bumpIdle() { clearTimeout(camIdle); camIdle = setTimeout(closeCam, 180000); }
-function closeCam() {
-  clearTimeout(camIdle);
-  camStream?.getTracks().forEach(t => t.stop()); camStream = null;
-  $('camVideo').srcObject = null; $('cam').hidden = true;
-}
-$('camClose').onclick = closeCam;
-$('camShot').onclick = () => {
-  const v = $('camVideo'); if (!v.videoWidth || !cur) return;
-  const at = Date.now();
-  const cv = document.createElement('canvas'); cv.width = v.videoWidth; cv.height = v.videoHeight;
-  cv.getContext('2d').drawImage(v, 0, 0);
-  $('camFlash').style.opacity = .85; setTimeout(() => $('camFlash').style.opacity = 0, 90);
-  navigator.vibrate?.(20);
-  bumpIdle();
-  cv.toBlob(async blob => {
-    await put('photos', { sid: cur.id, at, blob, w: cv.width, h: cv.height });
-    cur.photoCount = (cur.photoCount || 0) + 1; cur.lastPhotoAt = at;
-    await saveSession(cur); updateCounts();
-    const url = URL.createObjectURL(blob);
-    $('camLast').src = url; $('camLast').hidden = false;
-    R.strip.unshift(url);
-    if (R.strip.length > 8) URL.revokeObjectURL(R.strip.pop());
-    $('rStrip').replaceChildren(...R.strip.map(u => h('img', { src: u, alt: '' })));
-  }, 'image/jpeg', 0.85);
 };
 
 // ---------- 詳細頁 ----------
@@ -326,6 +307,10 @@ async function openDetail(id) {
   $('dPh').textContent = s.photoCount || 0;
   $('dMk').textContent = s.marks.length;
   $('dShare').hidden = $('dDl').hidden = $('dProg').hidden = true;
+  $('dFolder').textContent = '資料夾：' + folderOf(s);
+  $('dUpInfo').textContent = s.uploadedAt ? `已在 ${fmtDate(s.uploadedAt)} ${fmtClock(s.uploadedAt)} 送出過（照片再多拍可以再按一次）。` : '';
+  $('dPackCard').hidden = s.mode === 'plaud';
+  $('dUp').textContent = s.uploadedAt ? '再上傳一次' : '上傳照片到 iCloud';
   $('dPackInfo').textContent = s.exportedAt ? `已在 ${fmtDate(s.exportedAt)} ${fmtClock(s.exportedAt)} 送出過。` : '';
 
   // 錄音
@@ -347,8 +332,8 @@ async function openDetail(id) {
 
   // 照片
   const photos = (await bySid('photos', id)).sort((a, b) => a.at - b.at);
+  $('dPhotosCard').hidden = !photos.length;
   $('dPhotos').replaceChildren(...photos.map(p => h('figure', {}, h('img', { src: URL.createObjectURL(p.blob), alt: '', loading: 'lazy' }), h('figcaption', {}, fmtDur(p.at - s.startedAt)))));
-  if (!photos.length) $('dPhotos').append(h('p', { class: 'hint', style: 'margin:0' }, '沒有照片。'));
 
   // 重點
   const ms = [...s.marks].sort((a, b) => a.at - b.at);
@@ -357,6 +342,11 @@ async function openDetail(id) {
 }
 const partBlob = (chunks, p) => p.blob || new Blob(chunks.filter(c => c.part === p.n).sort((a, b) => a.seq - b.seq).map(c => c.blob), { type: p.mime });
 
+$('dUp').onclick = async () => {
+  const s = await get('sessions', detailId);
+  s.uploadedAt = Date.now(); await saveSession(s);
+  runShortcut(SC_MAIN, JSON.stringify(sessionMeta(s)));
+};
 $('dTitle').onchange = async () => { const s = await get('sessions', detailId); s.title = $('dTitle').value.trim() || s.title; await saveSession(s); packed = null; };
 
 async function addAudio(s, file) {
@@ -367,21 +357,7 @@ async function addAudio(s, file) {
   openDetail(s.id);
 }
 
-$('dAdd').onchange = async e => {
-  const s = await get('sessions', detailId);
-  const end = s.endedAt || Date.now();
-  for (const f of e.target.files) {
-    let at = f.lastModified || Date.now();
-    if (at < s.startedAt || at > end) at = end;
-    const img = await createImageBitmap(f).catch(() => null);
-    await put('photos', { sid: s.id, at, blob: f, w: img?.width || 0, h: img?.height || 0, added: true });
-    s.photoCount = (s.photoCount || 0) + 1;
-  }
-  await saveSession(s); e.target.value = ''; toast('已加入照片'); openDetail(s.id);
-};
-
 const extOf = mime => /webm/.test(mime) ? 'webm' : /mpeg|mp3/.test(mime) ? 'mp3' : /wav/.test(mime) ? 'wav' : 'm4a';
-const safeName = t => t.replace(/[\\/:*?"<>|\n\r]+/g, '-').slice(0, 60).trim() || '課程';
 const hms = sec => { sec = Math.max(0, Math.round(sec)); return pad(Math.floor(sec / 3600)) + '-' + pad(Math.floor(sec / 60) % 60) + '-' + pad(sec % 60); };
 
 $('dPack').onclick = async () => {
@@ -407,7 +383,7 @@ $('dPack').onclick = async () => {
       return { file: name, atMs: p.at, offsetSec: off(p.at), width: p.w, height: p.h, added: !!p.added };
     });
     const meta = {
-      format: 'speech-helper/1', title: s.title, speaker: s.speaker || null, lang: s.lang, mode: s.mode,
+      format: 'speech-helper/2', folder: folderOf(s), title: s.title, speaker: s.speaker || null, lang: s.lang, mode: s.mode,
       startedAt: isoLocal(s.startedAt), startedAtMs: s.startedAt, endedAtMs: s.endedAt, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       audio, photos: pj,
       marks: [...s.marks].sort((a, b) => a.at - b.at).map(m => ({ type: m.type, atMs: m.at, offsetSec: off(m.at), text: m.text || null })),
@@ -416,7 +392,7 @@ $('dPack').onclick = async () => {
     files.unshift({ name: 'session.json', blob: new Blob([JSON.stringify(meta, null, 2)], { type: 'application/json' }) });
     const zip = await makeZip(files, p => bar.style.width = Math.round(p * 100) + '%');
     const d = new Date(s.startedAt);
-    const fname = `${fmtDate(s.startedAt)} ${pad(d.getHours())}${pad(d.getMinutes())} ${safeName(s.title)}.zip`;
+    const fname = `${folderOf(s)}.zip`;
     packed = new File([zip], fname, { type: 'application/zip' });
     $('dPackInfo').textContent = `已打包：${fname}（${(zip.size / 1048576).toFixed(1)} MB）。按「存到檔案」，選 iCloud 雲碟 → 文件 → 錄音逐字稿 → 演講小幫手收件匣。`;
     const canShare = navigator.canShare && navigator.canShare({ files: [packed] });
