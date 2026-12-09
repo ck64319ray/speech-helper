@@ -217,6 +217,12 @@ audio{width:100%;margin:6px 0}
     <div class="prog" id="dProg" hidden><i></i></div>
     <p class="hint" id="dPackInfo"></p>
   </div>
+  <div class="card">
+    <h2>③ 生成筆記</h2>
+    <p class="hint" style="margin-top:0">照片和錄音都送出後按這裡，請 Mac 自動轉錄並整理成 Notion 筆記，不用再回 Mac 跟 Claude 說。</p>
+    <div class="row" style="margin-top:12px"><button class="btn pri" id="dGen">生成筆記</button></div>
+    <p class="hint" id="dGenInfo"></p>
+  </div>
   <div class="card" id="dAudioCard">
     <h2>錄音</h2>
     <div id="dAudio"></div>
@@ -235,7 +241,7 @@ audio{width:100%;margin:6px 0}
 <!-- 對話框 -->
 <div class="sheet" id="sheet" hidden><div class="box" role="dialog" aria-modal="true">
   <h2 id="shTitle"></h2>
-  <p class="hint" id="shText" style="margin-top:0"></p>
+  <p class="hint" id="shText" style="margin-top:0;white-space:pre-line"></p>
   <textarea id="shInput" hidden></textarea>
   <div class="row" style="margin-top:16px"><button class="btn" id="shNo">取消</button><button class="btn pri" id="shYes">確定</button></div>
 </div></div>

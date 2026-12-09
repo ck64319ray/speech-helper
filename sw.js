@@ -1,5 +1,5 @@
 // 讓 App 沒有網路也能打開（上課的教室常常收訊不好）
-const CACHE = 'speech-helper-v2';
+const CACHE = 'speech-helper-v3';
 const FILES = ['./', 'index.html', 'app.js', 'zip.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

@@ -35,6 +35,7 @@ const sessionMeta = s => {
     photoFrom: isoLocal(s.startedAt - 120000), photoTo: isoLocal(end + 300000),
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, audio: [], photos: [],
     marks: [...s.marks].sort((a, b) => a.at - b.at).map(m => ({ type: m.type, atMs: m.at, offsetSec: off(m.at), text: m.text || null })),
+    generate: !!s.generateAt, generateRequestedAt: s.generateAt ? isoLocal(s.generateAt) : null,
     sentAt: isoLocal(Date.now())
   };
 };
@@ -91,7 +92,8 @@ async function renderHome() {
   for (const s of list) {
     const dur = (s.endedAt || Date.now()) - s.startedAt;
     const pill = s.status === 'recording' ? h('span', { class: 'pill rec' }, '進行中')
-      : s.exportedAt ? h('span', { class: 'pill ok' }, '已送出') : h('span', { class: 'pill' }, '未送出');
+      : s.generateAt ? h('span', { class: 'pill ok' }, '已要求筆記')
+      : (s.exportedAt || s.uploadedAt) ? h('span', { class: 'pill ok' }, '已送出') : h('span', { class: 'pill' }, '未送出');
     box.append(h('button', { class: 'item', onclick: () => openDetail(s.id) },
       h('div', { class: 'grow' }, h('div', { class: 't' }, s.title),
         h('div', { class: 'm' }, `${fmtDate(s.startedAt)} ${fmtClock(s.startedAt)} · ${fmtDur(dur)} · ${s.photoCount || 0} 張照片`)), pill));
@@ -311,6 +313,8 @@ async function openDetail(id) {
   $('dUpInfo').textContent = s.uploadedAt ? `已在 ${fmtDate(s.uploadedAt)} ${fmtClock(s.uploadedAt)} 送出過（照片再多拍可以再按一次）。` : '';
   $('dPackCard').hidden = s.mode === 'plaud';
   $('dUp').textContent = s.uploadedAt ? '再上傳一次' : '上傳照片到 iCloud';
+  $('dGen').textContent = s.generateAt ? '再要求一次' : '生成筆記';
+  $('dGenInfo').textContent = s.generateAt ? `已在 ${fmtDate(s.generateAt)} ${fmtClock(s.generateAt)} 送出要求。` : '';
   $('dPackInfo').textContent = s.exportedAt ? `已在 ${fmtDate(s.exportedAt)} ${fmtClock(s.exportedAt)} 送出過。` : '';
 
   // 錄音
@@ -345,6 +349,17 @@ const partBlob = (chunks, p) => p.blob || new Blob(chunks.filter(c => c.part ===
 $('dUp').onclick = async () => {
   const s = await get('sessions', detailId);
   s.uploadedAt = Date.now(); await saveSession(s);
+  runShortcut(SC_MAIN, JSON.stringify(sessionMeta(s)));
+};
+$('dGen').onclick = async () => {
+  const s = await get('sessions', detailId);
+  if (s.status === 'recording') return toast('請先按「已完成」結束這堂課');
+  const warn = s.mode === 'app' && !s.exportedAt ? '這堂課是用這支手機錄的，請先在下面「② 錄音檔打包」存到收件匣，Mac 才有聲音可以轉錄。\n\n' : '';
+  const ok = await ask({ title: '請 Mac 生成筆記？', text: warn + '會透過「演講小幫手」捷徑送出要求（照片也會一起再存一次）。Mac 收到後會匯入、轉錄，整理成 Notion 筆記。', yes: '送出' });
+  if (!ok) return;
+  s.generateAt = Date.now(); s.uploadedAt = s.uploadedAt || s.generateAt;
+  await saveSession(s);
+  await openDetail(s.id);
   runShortcut(SC_MAIN, JSON.stringify(sessionMeta(s)));
 };
 $('dTitle').onchange = async () => { const s = await get('sessions', detailId); s.title = $('dTitle').value.trim() || s.title; await saveSession(s); packed = null; };
