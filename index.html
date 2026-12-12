@@ -46,7 +46,7 @@ h2{font-size:20px;line-height:1.2;margin:0 0 10px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .row>.btn{flex:1 1 140px}
 label.f{display:block;font-size:14px;color:var(--mute);margin:12px 0 6px}
-input[type=text],select,textarea{width:100%;font-size:16px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+input[type=text],input[type=date],input[type=time],select,textarea{width:100%;font-size:16px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
 textarea{min-height:110px;resize:vertical}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .seg input{position:absolute;opacity:0;pointer-events:none}
@@ -127,6 +127,7 @@ audio{width:100%;margin:6px 0}
   <div id="resume" class="banner" hidden></div>
   <button class="btn pri wide" id="goNew" style="min-height:58px;font-size:18px;margin-bottom:20px">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="7"/></svg>新的一堂課</button>
+  <button class="btn wide" id="goBack" style="margin:-8px 0 20px">補登過去的課（舊錄音＋照片）</button>
   <h2>課程紀錄</h2>
   <div id="sessions" class="list"></div>
   <details class="card" id="setup" style="margin-top:18px">
@@ -176,6 +177,35 @@ audio{width:100%;margin:6px 0}
   </form>
 </section>
 
+<!-- 補登過去的課 -->
+<section id="vBack" class="wrap" hidden>
+  <button class="back" data-go="home">‹ 返回</button>
+  <h1>補登過去的課</h1>
+  <p class="sub">以前沒用這個 App 錄的課，填上時間，之後一樣可以上傳照片、生成筆記。照片會依開始～結束時間從相簿找。</p>
+  <form id="backForm" class="card" autocomplete="off">
+    <label class="f" for="bTitle">課程名稱</label>
+    <input type="text" id="bTitle" placeholder="例：9/11 第三堂 開咬的治療" required>
+    <label class="f" for="bSpeaker">講者（可不填）</label>
+    <input type="text" id="bSpeaker">
+    <label class="f" for="bDate">日期</label>
+    <input type="date" id="bDate" required>
+    <div class="row" style="align-items:flex-start">
+      <div style="flex:1 1 120px"><label class="f" for="bStart">錄音開始時間</label><input type="time" id="bStart" step="60" required></div>
+      <div style="flex:1 1 120px"><label class="f" for="bEnd">結束時間</label><input type="time" id="bEnd" step="60" required></div>
+    </div>
+    <p class="hint">開始時間要盡量準（照片放進筆記的位置靠它）。語音備忘錄的錄音點開就看得到開始時間和長度。</p>
+    <label class="f">錄音在哪裡</label>
+    <div class="seg" role="radiogroup">
+      <input type="radio" name="bmode" id="bVm" value="voicememo" checked><label for="bVm">語音備忘錄<small>Mac 自動找</small></label>
+      <input type="radio" name="bmode" id="bPlaud" value="plaud"><label for="bPlaud">Plaud<small>依時間找</small></label>
+      <input type="radio" name="bmode" id="bFile" value="file"><label for="bFile">其他錄音檔<small>從檔案選</small></label>
+    </div>
+    <label class="f" for="bLang">演講語言</label>
+    <select id="bLang"><option value="auto">自動偵測（中英夾雜）</option><option value="en">英文為主</option><option value="zh">中文為主</option></select>
+    <button class="btn blue wide" type="submit" style="margin-top:18px;min-height:52px">建立</button>
+  </form>
+</section>
+
 <!-- 錄音中 -->
 <section id="vRec" hidden>
   <div class="wrap">
@@ -212,7 +242,7 @@ audio{width:100%;margin:6px 0}
   </div>
   <div class="card" id="dPackCard">
     <h2>② 錄音檔打包</h2>
-    <p class="hint" style="margin-top:0">只有「這支手機錄」的課需要：聲音存在這支手機裡，要打包存到「檔案 → iCloud 雲碟 → 文件 → 錄音逐字稿 → 演講小幫手收件匣」。語音備忘錄會由 Mac 自己找，Plaud 由 Claude 去取，都不用做這一步。</p>
+    <p class="hint" style="margin-top:0">只有「這支手機錄」和「其他錄音檔」的課需要：聲音存在這支手機裡，要打包存到「檔案 → iCloud 雲碟 → 文件 → 錄音逐字稿 → 演講小幫手收件匣」。語音備忘錄會由 Mac 自己找，Plaud 由 Claude 去取，都不用做這一步。</p>
     <div class="row" style="margin-top:12px"><button class="btn blue" id="dPack">打包錄音</button><button class="btn" id="dShare" hidden>存到檔案</button><a class="btn ghost" id="dDl" hidden>下載</a></div>
     <div class="prog" id="dProg" hidden><i></i></div>
     <p class="hint" id="dPackInfo"></p>

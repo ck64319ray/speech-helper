@@ -16,7 +16,7 @@ const fmtDur = ms => { const s = Math.max(0, Math.floor(ms / 1000)); const hh = 
 const fmtClock = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 const fmtDate = t => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
 const isoLocal = t => { const d = new Date(t); const o = -d.getTimezoneOffset(); return fmtDate(t) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + (o >= 0 ? '+' : '-') + pad(Math.floor(Math.abs(o) / 60)) + ':' + pad(Math.abs(o) % 60); };
-const MODE = { app: '這支手機錄音', voicememo: '語音備忘錄錄音', plaud: 'Plaud 錄音' };
+const MODE = { app: '這支手機錄音', voicememo: '語音備忘錄錄音', plaud: 'Plaud 錄音', file: '錄音檔' };
 const safeName = t => t.replace(/[\\/:*?"<>|\n\r]+/g, '-').slice(0, 60).trim() || '課程';
 const SC_MAIN = '演講小幫手', SC_VM = '開語音備忘錄';
 const folderOf = s => s.folder || (s.folder = `${fmtDate(s.startedAt)} ${pad(new Date(s.startedAt).getHours())}${pad(new Date(s.startedAt).getMinutes())} ${safeName(s.title)}`);
@@ -35,7 +35,7 @@ const sessionMeta = s => {
     photoFrom: isoLocal(s.startedAt - 120000), photoTo: isoLocal(end + 300000),
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, audio: [], photos: [],
     marks: [...s.marks].sort((a, b) => a.at - b.at).map(m => ({ type: m.type, atMs: m.at, offsetSec: off(m.at), text: m.text || null })),
-    generate: !!s.generateAt, generateRequestedAt: s.generateAt ? isoLocal(s.generateAt) : null,
+    backfilled: !!s.backfilled, generate: !!s.generateAt, generateRequestedAt: s.generateAt ? isoLocal(s.generateAt) : null,
     sentAt: isoLocal(Date.now())
   };
 };
@@ -67,7 +67,7 @@ const delBySid = async (name, sid) => {
 const saveSession = s => put('sessions', s);
 
 // ---------- 畫面切換 ----------
-const views = ['vHome', 'vNew', 'vRec', 'vDetail'];
+const views = ['vHome', 'vNew', 'vBack', 'vRec', 'vDetail'];
 const show = v => { views.forEach(x => $(x).hidden = x !== v); window.scrollTo(0, 0); };
 document.querySelectorAll('[data-go=home]').forEach(b => b.onclick = () => { show('vHome'); renderHome(); });
 
@@ -127,6 +127,32 @@ const modeHints = {
 };
 const setModeHint = () => { $('modeHint').textContent = modeHints[document.querySelector('input[name=mode]:checked').value]; };
 document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = setModeHint);
+// ---------- 補登過去的課 ----------
+$('goBack').onclick = () => {
+  show('vBack');
+  if (!$('bDate').value) $('bDate').value = fmtDate(Date.now());
+  setTimeout(() => $('bTitle').focus(), 50);
+};
+$('backForm').onsubmit = async e => {
+  e.preventDefault();
+  const at = t => new Date($('bDate').value + 'T' + t).getTime();
+  const start = at($('bStart').value);
+  let end = at($('bEnd').value);
+  if (end <= start) end += 86400000;  // 跨過午夜
+  if (start > Date.now()) return toast('開始時間在未來，請確認日期');
+  if (end - start > 8 * 3600000) return toast('超過 8 小時，請確認時間');
+  const s = {
+    id: 's' + Date.now(), title: $('bTitle').value.trim() || '未命名課程', speaker: $('bSpeaker').value.trim(),
+    mode: document.querySelector('input[name=bmode]:checked').value, lang: $('bLang').value,
+    status: 'ended', startedAt: start, endedAt: end, parts: [], marks: [], photoCount: 0, backfilled: true
+  };
+  folderOf(s);
+  await saveSession(s);
+  $('backForm').reset();
+  toast('已建立');
+  openDetail(s.id);
+};
+
 $('newForm').onsubmit = async e => {
   e.preventDefault();
   const s = {
@@ -311,7 +337,7 @@ async function openDetail(id) {
   $('dShare').hidden = $('dDl').hidden = $('dProg').hidden = true;
   $('dFolder').textContent = '資料夾：' + folderOf(s);
   $('dUpInfo').textContent = s.uploadedAt ? `已在 ${fmtDate(s.uploadedAt)} ${fmtClock(s.uploadedAt)} 送出過（照片再多拍可以再按一次）。` : '';
-  $('dPackCard').hidden = s.mode === 'plaud';
+  $('dPackCard').hidden = s.mode === 'plaud' || (s.mode === 'voicememo' && !s.parts.length);
   $('dUp').textContent = s.uploadedAt ? '再上傳一次' : '上傳照片到 iCloud';
   $('dGen').textContent = s.generateAt ? '再要求一次' : '生成筆記';
   $('dGenInfo').textContent = s.generateAt ? `已在 ${fmtDate(s.generateAt)} ${fmtClock(s.generateAt)} 送出要求。` : '';
@@ -326,7 +352,11 @@ async function openDetail(id) {
     box.append(h('div', { class: 'hint', style: 'margin:0' }, `第 ${p.n} 段 · ${fmtClock(p.startAt)} 開始 · ${(blob.size / 1048576).toFixed(1)} MB${p.source ? ' · ' + p.source : ''}`),
       h('audio', { controls: '', preload: 'none', src: URL.createObjectURL(blob) }));
   }
-  if (s.mode === 'voicememo') {
+  if (s.mode === 'file') {
+    box.append(h('p', { class: 'hint' }, '從「檔案」選這堂課的錄音，再到上面「② 錄音檔打包」存到收件匣。'),
+      h('label', { class: 'btn ghost', style: 'margin-top:8px' }, s.parts.length ? '換一個錄音檔' : '選擇錄音檔',
+        h('input', { type: 'file', accept: 'audio/*,.m4a,.mp3', hidden: '', onchange: e => addAudio(s, e.target.files[0]) })));
+  } else if (s.mode === 'voicememo') {
     box.append(h('p', { class: 'hint' }, '不用手動處理：Mac 會從語音備忘錄依時間自動找到這堂課的錄音（iPhone 和 Mac 的 iCloud 都要開啟「語音備忘錄」）。想在手機上聽，也可以把錄音加進來。'),
       h('label', { class: 'btn ghost', style: 'margin-top:8px' }, s.parts.length ? '換一個錄音檔' : '加入錄音檔',
         h('input', { type: 'file', accept: 'audio/*,.m4a', hidden: '', onchange: e => addAudio(s, e.target.files[0]) })));
@@ -354,7 +384,7 @@ $('dUp').onclick = async () => {
 $('dGen').onclick = async () => {
   const s = await get('sessions', detailId);
   if (s.status === 'recording') return toast('請先按「已完成」結束這堂課');
-  const warn = s.mode === 'app' && !s.exportedAt ? '這堂課是用這支手機錄的，請先在下面「② 錄音檔打包」存到收件匣，Mac 才有聲音可以轉錄。\n\n' : '';
+  const warn = (s.mode === 'app' || s.mode === 'file') && !s.exportedAt ? (s.mode === 'file' && !s.parts.length ? '這堂課還沒選錄音檔。請先在下面「錄音」選檔案，再按「② 錄音檔打包」存到收件匣。\n\n' : '這堂課的錄音在這支手機裡，請先在下面「② 錄音檔打包」存到收件匣，Mac 才有聲音可以轉錄。\n\n') : '';
   const ok = await ask({ title: '請 Mac 生成筆記？', text: warn + '會透過「演講小幫手」捷徑送出要求（照片也會一起再存一次）。Mac 收到後會匯入、轉錄，整理成 Notion 筆記。', yes: '送出' });
   if (!ok) return;
   s.generateAt = Date.now(); s.uploadedAt = s.uploadedAt || s.generateAt;
