@@ -327,7 +327,7 @@ async function openDetail(id) {
       h('audio', { controls: '', preload: 'none', src: URL.createObjectURL(blob) }));
   }
   if (s.mode === 'voicememo') {
-    box.append(h('p', { class: 'hint' }, '加入語音備忘錄的錄音：在「語音備忘錄」點這段錄音 → 分享 → 儲存到檔案，再回來按下面的按鈕選取。'),
+    box.append(h('p', { class: 'hint' }, '不用手動處理：Mac 會從語音備忘錄依時間自動找到這堂課的錄音（iPhone 和 Mac 的 iCloud 都要開啟「語音備忘錄」）。想在手機上聽，也可以把錄音加進來。'),
       h('label', { class: 'btn ghost', style: 'margin-top:8px' }, s.parts.length ? '換一個錄音檔' : '加入錄音檔',
         h('input', { type: 'file', accept: 'audio/*,.m4a', hidden: '', onchange: e => addAudio(s, e.target.files[0]) })));
   } else if (s.mode === 'plaud') {
